@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Calendar, Coins, Sparkles, Store, Target, Trophy } from "lucide-react";
+import { getShowcaseCards } from "@/lib/game/card-generator";
 import { formatMoney } from "@/lib/game/engine";
 import { playTapSound } from "@/lib/game/sound";
 import type { GameMode } from "@/lib/game/types";
+import { ProceduralCard } from "./ProceduralCard";
 
 const CASH_PRESETS = [
   { cents: 120000, label: "$1,200", tag: "Cozy Challenge" },
@@ -31,6 +33,7 @@ export function NewGameSetup({
   const [mode, setMode] = useState<GameMode>("open");
   const [targetProfitCents, setTargetProfitCents] = useState(500000);
   const [targetDay, setTargetDay] = useState(14);
+  const showcaseCards = useMemo(() => getShowcaseCards(localDateKey), [localDateKey]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,6 +63,27 @@ export function NewGameSetup({
               Stock sealed packs, price singles, haggle at the counter &amp; grow your local card shop.
             </p>
           </div>
+        </div>
+
+        {/* Visual Procedural Card Showcase */}
+        <div
+          className="flex items-center justify-center gap-2 py-1"
+          aria-label="Featured procedural trading cards"
+        >
+          {showcaseCards.map((card, idx) => (
+            <div
+              key={card.uid}
+              className={`transition-transform ${
+                idx === 0
+                  ? "-rotate-6 translate-y-1"
+                  : idx === 2
+                    ? "rotate-6 translate-y-1"
+                    : "z-10 scale-105"
+              }`}
+            >
+              <ProceduralCard card={card} size="sm" />
+            </div>
+          ))}
         </div>
 
         <form id="new-game-form" onSubmit={handleSubmit} className="space-y-4">

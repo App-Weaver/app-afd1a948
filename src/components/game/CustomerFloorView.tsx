@@ -16,6 +16,7 @@ import { getProductById } from "@/lib/game/catalog";
 import { formatMoney } from "@/lib/game/engine";
 import { playTapSound } from "@/lib/game/sound";
 import type { CustomerVisit, ShopState } from "@/lib/game/types";
+import { ProceduralCard, ProductArtThumb, type CardVisualData } from "./ProceduralCard";
 import { MoodBadge, RarityBadge, type ConfirmDialogState } from "./ui-primitives";
 
 export function CustomerFloorView({
@@ -29,6 +30,7 @@ export function CustomerFloorView({
   onNextCustomer,
   onQuickServeRoutine,
   onCloseDay,
+  onInspectCard,
   onRequestConfirm,
 }: {
   state: ShopState;
@@ -41,6 +43,7 @@ export function CustomerFloorView({
   onNextCustomer: () => void;
   onQuickServeRoutine: () => void;
   onCloseDay: () => void;
+  onInspectCard: (card: CardVisualData) => void;
   onRequestConfirm: (dialog: ConfirmDialogState) => void;
 }) {
   const customers = state.dayCustomers;
@@ -211,17 +214,20 @@ export function CustomerFloorView({
 
         {/* Intent details */}
         {current.intent === "buy_product" && wantedProduct && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs">
-            <div>
-              <p className="font-bold text-stone-900">
-                {current.wantedQty ?? 1}x {wantedProduct.name}
-              </p>
-              <p className="text-stone-500">
-                Your stock: <strong>{wantedProductStock?.quantity ?? 0}</strong> · Market:{" "}
-                <span className="font-mono">{formatMoney(wantedProduct.marketValueCents)}</span>
-              </p>
+          <div className="mt-3 flex items-center justify-between gap-2.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs">
+            <div className="flex items-center gap-2.5">
+              <ProductArtThumb product={wantedProduct} />
+              <div>
+                <p className="font-bold text-stone-900">
+                  {current.wantedQty ?? 1}x {wantedProduct.name}
+                </p>
+                <p className="text-stone-500">
+                  Your stock: <strong>{wantedProductStock?.quantity ?? 0}</strong> · Market:{" "}
+                  <span className="font-mono">{formatMoney(wantedProduct.marketValueCents)}</span>
+                </p>
+              </div>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               <p className="text-[11px] text-stone-500">Your Price</p>
               <p className="font-mono text-sm font-extrabold text-stone-950">
                 {wantedProductStock ? formatMoney(wantedProductStock.retailPriceCents) : "Out"}
@@ -231,20 +237,27 @@ export function CustomerFloorView({
         )}
 
         {current.intent === "buy_single" && wantedSingle && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/50 px-3.5 py-2.5 text-xs">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <p className="font-bold text-stone-900">{wantedSingle.name}</p>
-                <RarityBadge rarity={wantedSingle.rarity} />
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/50 px-3.5 py-2.5 text-xs">
+            <div className="flex items-center gap-3">
+              <ProceduralCard
+                card={wantedSingle}
+                size="xs"
+                onInspect={() => onInspectCard(wantedSingle)}
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-bold text-stone-900">{wantedSingle.name}</p>
+                  <RarityBadge rarity={wantedSingle.rarity} />
+                </div>
+                <p className="mt-0.5 text-stone-600">
+                  {wantedSingle.condition} · Cond. Value{" "}
+                  <span className="font-mono">
+                    {formatMoney(wantedSingle.conditionAdjustedCents)}
+                  </span>
+                </p>
               </div>
-              <p className="text-stone-600">
-                {wantedSingle.condition} · Cond. Value{" "}
-                <span className="font-mono">
-                  {formatMoney(wantedSingle.conditionAdjustedCents)}
-                </span>
-              </p>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               <p className="text-[11px] text-stone-500">Binder Price</p>
               <p className="font-mono text-sm font-extrabold text-stone-950">
                 {formatMoney(wantedSingle.retailPriceCents)}
@@ -255,8 +268,13 @@ export function CustomerFloorView({
 
         {current.intent === "sell_card" && current.cardOffer && (
           <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+            <div className="flex items-start gap-3">
+              <ProceduralCard
+                card={current.cardOffer}
+                size="md"
+                onInspect={() => onInspectCard(current.cardOffer!)}
+              />
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h3 className="text-sm font-extrabold text-stone-950">
                     {current.cardOffer.name}
@@ -264,31 +282,35 @@ export function CustomerFloorView({
                   <RarityBadge rarity={current.cardOffer.rarity} />
                 </div>
                 <p className="mt-0.5 text-xs text-stone-600">
-                  {current.cardOffer.brand} · {current.cardOffer.setName} ·{" "}
-                  <strong>{current.cardOffer.condition}</strong>
+                  {current.cardOffer.brand} · {current.cardOffer.setName}
                 </p>
-              </div>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-900 ring-1 ring-indigo-200">
-                Urgency: {current.cardOffer.urgency}
-              </span>
-            </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-stone-800 ring-1 ring-stone-200">
+                    {current.cardOffer.condition}
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-900 ring-1 ring-indigo-200">
+                    Urgency: {current.cardOffer.urgency}
+                  </span>
+                </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg bg-white px-2.5 py-2 ring-1 ring-stone-200">
-                <span className="block text-[10px] uppercase tracking-wider text-stone-500">
-                  Raw Market
-                </span>
-                <span className="font-mono text-sm font-bold text-stone-700">
-                  {formatMoney(current.cardOffer.baseMarketCents)}
-                </span>
-              </div>
-              <div className="rounded-lg bg-white px-2.5 py-2 ring-1 ring-teal-300">
-                <span className="block text-[10px] uppercase tracking-wider text-teal-800">
-                  Condition-Adjusted
-                </span>
-                <span className="font-mono text-sm font-extrabold text-teal-900">
-                  {formatMoney(current.cardOffer.conditionAdjustedCents)}
-                </span>
+                <div className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs">
+                  <div className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-stone-200">
+                    <span className="text-[10px] uppercase tracking-wider text-stone-500">
+                      Raw Market
+                    </span>
+                    <span className="font-mono text-xs font-bold text-stone-700">
+                      {formatMoney(current.cardOffer.baseMarketCents)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-teal-300">
+                    <span className="text-[10px] uppercase tracking-wider text-teal-800">
+                      Cond. Value
+                    </span>
+                    <span className="font-mono text-xs font-extrabold text-teal-900">
+                      {formatMoney(current.cardOffer.conditionAdjustedCents)}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 

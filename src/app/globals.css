@@ -110,6 +110,20 @@ body {
   animation: bb-foil 3.6s linear infinite;
 }
 
+@keyframes bb-card-glow {
+  0%,
+  100% {
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+  }
+  50% {
+    box-shadow: 0 6px 22px rgba(251, 191, 36, 0.52);
+  }
+}
+
+.bb-card-foil-ring {
+  animation: bb-card-glow 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

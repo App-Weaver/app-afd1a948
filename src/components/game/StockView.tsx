@@ -23,6 +23,7 @@ import {
 } from "@/lib/game/engine";
 import { playTapSound } from "@/lib/game/sound";
 import type { ShopState } from "@/lib/game/types";
+import { ProductArtThumb } from "./ProceduralCard";
 import { DemandBadge, EmptyStateCard, type ConfirmDialogState } from "./ui-primitives";
 
 export function StockView({
@@ -271,21 +272,24 @@ export function StockView({
                   key={prod.id}
                   className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="text-sm font-bold text-stone-900">{prod.name}</h3>
-                        {deal && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950 ring-1 ring-amber-300">
-                            <Zap className="h-3 w-3" aria-hidden="true" />
-                            {deal.label}
-                          </span>
-                        )}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <ProductArtThumb product={prod} />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="text-sm font-bold text-stone-900">{prod.name}</h3>
+                          {deal && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950 ring-1 ring-amber-300">
+                              <Zap className="h-3 w-3" aria-hidden="true" />
+                              {deal.label}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-stone-500">
+                          {prod.brand} · {prod.shelfUnits} shelf unit{prod.shelfUnits > 1 ? "s" : ""} ·
+                          Min {prod.minOrderQty} · On shelf: <strong>{onShelf}</strong>
+                        </p>
                       </div>
-                      <p className="text-xs text-stone-500">
-                        {prod.brand} · {prod.shelfUnits} shelf unit{prod.shelfUnits > 1 ? "s" : ""} ·
-                        Min {prod.minOrderQty} · On shelf: <strong>{onShelf}</strong>
-                      </p>
                     </div>
                     <div className="text-right">
                       <div className="font-mono text-sm font-bold text-teal-800">
@@ -431,15 +435,18 @@ export function StockView({
                   key={def.id}
                   className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-stone-900">{def.name}</h3>
-                      <p className="text-xs text-stone-500">
-                        <Package className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                        Stock: <strong>{item.quantity}</strong> · Cost:{" "}
-                        <span className="font-mono">{formatMoney(item.avgCostCents)}</span> · Market:{" "}
-                        <span className="font-mono">{formatMoney(def.marketValueCents)}</span>
-                      </p>
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <ProductArtThumb product={def} />
+                      <div>
+                        <h3 className="text-sm font-bold text-stone-900">{def.name}</h3>
+                        <p className="text-xs text-stone-500">
+                          <Package className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                          Stock: <strong>{item.quantity}</strong> · Cost:{" "}
+                          <span className="font-mono">{formatMoney(item.avgCostCents)}</span> · Market:{" "}
+                          <span className="font-mono">{formatMoney(def.marketValueCents)}</span>
+                        </p>
+                      </div>
                     </div>
                     <DemandBadge level={demand.level} label={demand.label} />
                   </div>

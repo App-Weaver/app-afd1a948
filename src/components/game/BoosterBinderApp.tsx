@@ -20,6 +20,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ripBoosterPack } from "@/lib/game/card-generator";
 import { getProductById, getSupplierById, getUpgradeById } from "@/lib/game/catalog";
 import {
   addTransaction,
@@ -38,6 +39,7 @@ import {
   getShelfCapacity,
   getShelfUsed,
   getUpgradeCost,
+  hashString,
 } from "@/lib/game/engine";
 import {
   getLocalDateKey,
@@ -56,6 +58,12 @@ import type { EventTemplate, GameMode, ShopState, SingleCard, UpgradeId } from "
 import { CustomerFloorView } from "./CustomerFloorView";
 import { EventsUpgradesView } from "./EventsUpgradesView";
 import { NewGameSetup } from "./NewGameSetup";
+import {
+  CardInspectModal,
+  PackRipModal,
+  ProceduralCard,
+  type CardVisualData,
+} from "./ProceduralCard";
 import { ReportsLeaderboardView } from "./ReportsLeaderboardView";
 import { SinglesView } from "./SinglesView";
 import { StockView } from "./StockView";
@@ -107,6 +115,14 @@ export function BoosterBinderApp() {
   // AI Bulletin state
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
+
+  // Visual Card Inspection & Pack Rip modals
+  const [inspectedCard, setInspectedCard] = useState<CardVisualData | null>(null);
+  const [packRipResult, setPackRipResult] = useState<{
+    packName: string;
+    packCostCents: number;
+    cards: SingleCard[];
+  } | null>(null);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -501,6 +517,49 @@ export function BoosterBinderApp() {
     showToast(`Upgraded ${def.name} to Lv.${cur + 1}!`);
   }
 
+  function handleRipBoosterPack(productId: string) {
+    if (!state) return;
+    const inv = state.inventory[productId];
+    const prod = getProductById(productId);
+    if (!inv || !prod || inv.quantity <= 0 || prod.type !== "booster_pack") return;
+
+    const pulled = ripBoosterPack({
+      setName: prod.setName ?? "Dawn of Cinders",
+      storeLevel: state.storeLevel,
+      day: state.day,
+      packCostCents: inv.avgCostCents,
+      seed: hashString(`${state.shopName}:rip:${state.day}:${Date.now()}:${productId}`),
+    });
+
+    const hasHit = pulled.some((c) => c.rarity === "Mythic Foil" || c.rarity === "Ultra Rare");
+    if (hasHit) {
+      playLevelUpSound();
+    } else {
+      playCardBuySound();
+    }
+
+    setState((prev) => {
+      if (!prev) return prev;
+      const curInv = prev.inventory[productId];
+      if (!curInv || curInv.quantity <= 0) return prev;
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          [productId]: { ...curInv, quantity: curInv.quantity - 1 },
+        },
+        singles: [...pulled, ...prev.singles],
+        lastSavedAt: Date.now(),
+      };
+    });
+
+    setPackRipResult({
+      packName: prod.name,
+      packCostCents: inv.avgCostCents,
+      cards: pulled,
+    });
+  }
+
   function handleOpenDoors() {
     if (!state || state.phase !== "prep") return;
     const customers = generateDayCustomers(state);
@@ -892,6 +951,7 @@ export function BoosterBinderApp() {
       popularity: offer.popularity,
       inDisplayCase: false,
       acquiredDay: state.day,
+      meta: offer.meta,
     };
 
     const tx = addTransaction(
@@ -1467,6 +1527,41 @@ export function BoosterBinderApp() {
                   </button>
                 </div>
 
+                {/* Visual Singles Showcase Strip */}
+                {state.singles.length > 0 && (
+                  <section className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                        Binder Showcase (Tap to Inspect)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSound();
+                          setActiveTab("singles");
+                        }}
+                        className="text-xs font-bold text-teal-700 hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-teal-700"
+                      >
+                        View All ({state.singles.length})
+                      </button>
+                    </div>
+                    <div className="mt-2.5 flex gap-2.5 overflow-x-auto pb-1">
+                      {[...state.singles]
+                        .sort((a, b) => Number(b.inDisplayCase) - Number(a.inDisplayCase) || b.conditionAdjustedCents - a.conditionAdjustedCents)
+                        .slice(0, 6)
+                        .map((card) => (
+                          <div key={card.uid} className="shrink-0">
+                            <ProceduralCard
+                              card={card}
+                              size="sm"
+                              onInspect={() => setInspectedCard(card)}
+                            />
+                          </div>
+                        ))}
+                    </div>
+                  </section>
+                )}
+
                 {/* Primary Open Doors CTA */}
                 <button
                   type="button"
@@ -1491,6 +1586,7 @@ export function BoosterBinderApp() {
                 onNextCustomer={handleNextCustomer}
                 onQuickServeRoutine={handleQuickServeRoutine}
                 onCloseDay={handleCloseDay}
+                onInspectCard={setInspectedCard}
                 onRequestConfirm={setConfirmDialog}
               />
             )}
@@ -1542,6 +1638,8 @@ export function BoosterBinderApp() {
             state={state}
             onUpdateSinglePrice={handleUpdateSinglePrice}
             onToggleDisplayCase={handleToggleDisplayCase}
+            onInspectCard={setInspectedCard}
+            onRipPack={handleRipBoosterPack}
             onGoToShop={() => setActiveTab("shop")}
           />
         )}
@@ -1616,6 +1714,20 @@ export function BoosterBinderApp() {
       <ConfirmActionModal
         dialog={confirmDialog}
         onClose={() => setConfirmDialog(null)}
+      />
+
+      {/* Full-size Procedural Card Inspection Modal */}
+      <CardInspectModal
+        card={inspectedCard}
+        onClose={() => setInspectedCard(null)}
+      />
+
+      {/* Interactive Booster Pack Rip Reveal Modal */}
+      <PackRipModal
+        packName={packRipResult?.packName ?? ""}
+        packCostCents={packRipResult?.packCostCents ?? 0}
+        pulledCards={packRipResult?.cards ?? null}
+        onClose={() => setPackRipResult(null)}
       />
     </div>
   );

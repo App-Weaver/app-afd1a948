@@ -24,6 +24,21 @@ export type CardCondition =
   | "Moderately Played"
   | "Heavily Played";
 
+export type CardAffinity = "Ember" | "Tide" | "Aether" | "Iron" | "Prism" | "Chrono";
+
+export type CardPrintFinish = "Standard" | "Holofoil" | "Full-Art" | "Serialized";
+
+export interface ProceduralCardMeta {
+  artSeed: number;
+  affinity: CardAffinity;
+  cost: number;
+  power: number;
+  guard: number;
+  abilityText: string;
+  collectorNumber: string;
+  finish: CardPrintFinish;
+}
+
 export type DemandLevel = "low" | "medium" | "high";
 
 export type MoodLevel = "delighted" | "happy" | "neutral" | "impatient" | "upset";
@@ -87,6 +102,7 @@ export interface SingleCard {
   popularity: number;
   inDisplayCase: boolean;
   acquiredDay: number;
+  meta?: ProceduralCardMeta;
 }
 
 export interface InventoryItem {
@@ -170,6 +186,7 @@ export interface CustomerCardOffer {
   urgency: "low" | "medium" | "high";
   counterOfferCents: number | null;
   countered: boolean;
+  meta?: ProceduralCardMeta;
 }
 
 export interface CustomerVisit {

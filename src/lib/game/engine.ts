@@ -12,6 +12,7 @@ import {
   getProductById,
   getUpgradeById,
 } from "./catalog";
+import { deriveCardMeta, generateProceduralCard } from "./card-generator";
 import type {
   CardCondition,
   CardRarity,
@@ -334,7 +335,13 @@ export function createInitialShopState(options: {
     },
   };
 
-  // Two starter singles so the Singles binder is alive from Day 1
+  // Three starter procedural singles so the Singles binder is visually alive from Day 1
+  const starterProc = generateProceduralCard({
+    seed: hashString(`${seed}:starter:3`),
+    storeLevel: 1,
+    rarity: "Ultra Rare",
+    preferredSetName: "Ironclad Legends",
+  });
   const starterSingles: SingleCard[] = [
     {
       uid: "starter_single_1",
@@ -351,6 +358,12 @@ export function createInitialShopState(options: {
       popularity: 8,
       inDisplayCase: false,
       acquiredDay: 1,
+      meta: deriveCardMeta({
+        templateId: "card_cinder_drake",
+        name: "Pyrecrest Sovereign",
+        setName: "Dawn of Cinders",
+        rarity: "Rare",
+      }),
     },
     {
       uid: "starter_single_2",
@@ -367,6 +380,29 @@ export function createInitialShopState(options: {
       popularity: 8,
       inDisplayCase: false,
       acquiredDay: 1,
+      meta: deriveCardMeta({
+        templateId: "card_lantern_moth",
+        name: "Lanternwing Moth",
+        setName: "Prism Meadow",
+        rarity: "Rare",
+      }),
+    },
+    {
+      uid: "starter_single_3",
+      templateId: starterProc.templateId,
+      name: starterProc.name,
+      brand: starterProc.brand,
+      setName: starterProc.setName,
+      rarity: starterProc.rarity,
+      condition: "Near Mint",
+      baseMarketCents: starterProc.baseMarketCents,
+      conditionAdjustedCents: starterProc.baseMarketCents,
+      costPaidCents: Math.round(starterProc.baseMarketCents * 0.65),
+      retailPriceCents: Math.round((starterProc.baseMarketCents * 1.05) / 25) * 25,
+      popularity: starterProc.popularity,
+      inDisplayCase: false,
+      acquiredDay: 1,
+      meta: starterProc.meta,
     },
   ];
 
@@ -505,23 +541,62 @@ export function generateDayCustomers(state: ShopState): CustomerVisit[] {
     const roll = rng();
 
     if (roll < sellCardChance) {
-      // Customer wants to sell a card
-      const eligibleCards = CARD_TEMPLATES.filter((c) => c.unlockLevel <= state.storeLevel);
+      // Customer wants to sell a card (75% procedural generation for endless variety, 25% iconic set chase cards)
       const targetRarity = pickWeightedRarity(rng);
-      const rarityPool = eligibleCards.filter((c) => c.rarity === targetRarity);
-      const template =
-        rarityPool.length > 0
-          ? rarityPool[Math.floor(rng() * rarityPool.length)]
-          : eligibleCards[Math.floor(rng() * eligibleCards.length)];
+      const useProcedural = rng() < 0.75;
+      let cardSource: {
+        id: string;
+        name: string;
+        brand: string;
+        setName: string;
+        rarity: CardRarity;
+        baseMarketCents: number;
+        popularity: number;
+        meta: ReturnType<typeof deriveCardMeta>;
+      };
+
+      if (useProcedural) {
+        const proc = generateProceduralCard({
+          seed: hashString(`${seedKey}:sell:${i}:${Math.floor(rng() * 1e9)}`),
+          storeLevel: state.storeLevel,
+          rarity: targetRarity,
+        });
+        cardSource = {
+          id: proc.templateId,
+          name: proc.name,
+          brand: proc.brand,
+          setName: proc.setName,
+          rarity: proc.rarity,
+          baseMarketCents: proc.baseMarketCents,
+          popularity: proc.popularity,
+          meta: proc.meta,
+        };
+      } else {
+        const eligibleCards = CARD_TEMPLATES.filter((c) => c.unlockLevel <= state.storeLevel);
+        const rarityPool = eligibleCards.filter((c) => c.rarity === targetRarity);
+        const template =
+          rarityPool.length > 0
+            ? rarityPool[Math.floor(rng() * rarityPool.length)]
+            : eligibleCards[Math.floor(rng() * eligibleCards.length)];
+        cardSource = {
+          ...template,
+          meta: deriveCardMeta({
+            templateId: template.id,
+            name: template.name,
+            setName: template.setName,
+            rarity: template.rarity,
+          }),
+        };
+      }
 
       const condition = pickCondition(rng);
-      const condAdj = Math.round(template.baseMarketCents * CONDITION_MULTIPLIERS[condition]);
+      const condAdj = Math.round(cardSource.baseMarketCents * CONDITION_MULTIPLIERS[condition]);
       const urgencyRoll = rng();
       const urgency: "low" | "medium" | "high" =
         urgencyRoll < 0.3 ? "high" : urgencyRoll < 0.72 ? "medium" : "low";
       // Minimum acceptable ratio depends on urgency and popularity
       const baseMinRatio = urgency === "high" ? 0.56 : urgency === "medium" ? 0.66 : 0.74;
-      const popAdj = template.popularity >= 9 ? 0.05 : 0;
+      const popAdj = cardSource.popularity >= 9 ? 0.05 : 0;
       const minAcceptableCents = Math.round(condAdj * Math.min(0.84, baseMinRatio + popAdj));
 
       customers.push({
@@ -533,22 +608,23 @@ export function generateDayCustomers(state: ShopState): CustomerVisit[] {
         patience,
         mood: "neutral",
         cardOffer: {
-          templateId: template.id,
-          name: template.name,
-          brand: template.brand,
-          setName: template.setName,
-          rarity: template.rarity,
+          templateId: cardSource.id,
+          name: cardSource.name,
+          brand: cardSource.brand,
+          setName: cardSource.setName,
+          rarity: cardSource.rarity,
           condition,
-          baseMarketCents: template.baseMarketCents,
+          baseMarketCents: cardSource.baseMarketCents,
           conditionAdjustedCents: condAdj,
-          popularity: template.popularity,
+          popularity: cardSource.popularity,
           minAcceptableCents,
           urgency,
           counterOfferCents: null,
           countered: false,
+          meta: cardSource.meta,
         },
         status: "waiting",
-        reactionLine: `"Looking to trade in my ${condition} ${template.name}. What can you offer?"`,
+        reactionLine: `"Looking to trade in my ${condition} ${cardSource.name}. What can you offer?"`,
       });
     } else if (roll < sellCardChance + buySingleChance && state.singles.length > 0) {
       // Customer wants to buy a single from your binder (display case cards get weighted preference)
